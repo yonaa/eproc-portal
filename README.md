@@ -16,3 +16,5 @@ Clickable demo (POC) of an e-procurement tool for PT Kalandra Pangan Distribusi,
 - Missing items are priced at the highest other offer, and an incomplete package cannot be the top score
 - Award with a required reason when it is not the recommended package, undo, hold with reason, resume, close
 - Questions and answers per procurement, activity log, vendor profiles, notifications, Ctrl K search
+
+claude.ai artifact: https://claude.ai/artifact/4LgJVH4wLsgNxN1KMfhW4C (slug 1b0ac49d-533d-43eb-be2a-e22625ab1c6d). Republish index.html there after every push.

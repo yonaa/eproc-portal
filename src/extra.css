@@ -27,7 +27,7 @@ dialog{max-height:calc(100dvh - 30px);overflow:auto}
 .ctab .bt{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--up)}
 .ctab td.miss{color:var(--muted);font-style:italic}
 .ctab td.won,.ctab th.won{box-shadow:inset 0 3px 0 var(--accent)}
-.ph{height:64px;border-radius:10px;background:var(--raised);display:grid;place-items:center;color:var(--muted);font:600 12px 'Tomorrow';letter-spacing:.05em}
+.ph{height:64px;border-radius:10px;background:var(--raised);display:grid;place-items:center;color:var(--muted);font:600 12px 'Libre Franklin',sans-serif;letter-spacing:.05em}
 .stars{color:var(--h-orange);letter-spacing:1px;white-space:nowrap}
 .sbar2{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
 .sbar2 .track{height:8px}
@@ -41,7 +41,7 @@ dialog{max-height:calc(100dvh - 30px);overflow:auto}
 .res{display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:10px;overflow:hidden;max-height:50vh;overflow-y:auto}
 .res a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 12px;border-bottom:1px solid var(--line2);color:var(--text);text-decoration:none}
 .res a:last-child{border-bottom:0}.res a:hover,.res a:focus-visible,.res a.hi{background:var(--asoft);outline:0}
-.kbd{font:600 11px 'Tomorrow';padding:1px 6px;border:1px solid var(--line2);border-radius:5px;color:var(--muted)}
+.kbd{font:600 11px 'Libre Franklin',sans-serif;padding:1px 6px;border:1px solid var(--line2);border-radius:5px;color:var(--muted)}
 .signin{max-width:420px;margin:8vh auto 0;width:100%}
 .dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--danger)}
 .ghost{position:relative}

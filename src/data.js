@@ -136,7 +136,17 @@ const PROCS = PDEF.map(([no, name, req, owner, st, c, dl, items, inv, x = {}]) =
   return { id, no: 'PR-2026-' + no, name, req, owner, dept: DEPT[req], st, created: day(c), deadline: day(dl), items: items.map(([t, q]) => ({ t, q })), inv, offers, budget, log: log.sort((a, b) => a.d.localeCompare(b.d)), comments, hold: x.hold || '', award: x.award ? { v: x.award, by: 's1', d: day(dl + 4), note: '' } : null };
 });
 
-// Curated thread for the flagship procurement (the one the Figma comparison was drawn for).
+// Every vendor also shows 2 to 4 alternatives per item. The first product is the one offered and scored; the added ones cost more, so the lowest prices stay as offered.
+PROCS.forEach(p => Object.values(p.offers).forEach(o => o.items.forEach((list, i) => {
+  if (!list) return;
+  const T = TYPES[p.items[i].t], a = list[0], n = between(3, 5);
+  while (list.length < n) {
+    const name = pick(T.names) + ' ' + pick(['Plus', 'Max', 'Prime', 'Edge']); if (list.some(x => x.name === name)) continue;
+    list.push({ name, price: ROUND(a.price * (1.04 + rnd() * .18)), lead: Math.max(7, a.lead + between(-6, 8)), warranty: Math.max(a.warranty, pick([24, 36, 60])), certs: a.certs, rating: +(3.8 + rnd() * 1.1).toFixed(1), reviews: between(4, 90), spec: T.spec() });
+  }
+})));
+
+// Curated thread for the flagship procurement (the one with the most offers).
 PROCS[0].comments = [
   { id: 'c1', by: 'v:v2', d: day(-17), text: 'For the bean bags, we only make furniture from wood and rattan. Can we skip that item and still be evaluated for the rest?' },
   { id: 'c2', by: 's2', d: day(-16), text: 'Yes. Partial offers are accepted. For a fair comparison, a missing item is priced at the highest other offer for that item.', parent: 'c1' },

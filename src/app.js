@@ -51,7 +51,12 @@ const best = '<span class="bt">' + I.ok + ' Best</span>';
 
 /* ---------- offers and evaluation ---------- */
 const choice = (p, v, i) => S.pick[p.id]?.[v]?.[i] ?? 0;
-const opt = (p, v, i) => { const o = p.offers[v]?.items[i]; return o ? o[Math.min(choice(p, v, i), o.length - 1)] : null; };
+// The first product is the offer: scores, totals and awards always use it. A product picked in the comparison is only a preview.
+const opt = (p, v, i) => p.offers[v]?.items[i]?.[0] || null;
+const shown = (p, v, i) => p.offers[v]?.items[i]?.[choice(p, v, i)] || opt(p, v, i);
+const previewed = (p, v) => p.items.some((_, i) => shown(p, v, i) !== opt(p, v, i));
+const previewTotal = (p, v) => p.items.reduce((a, it, i) => a + it.q * (shown(p, v, i)?.price || 0), 0);
+const unitBudget = T => Math.round(T.base * 1.08 / 1e4) * 1e4;
 const offered = p => p.inv.filter(v => p.offers[v]);
 // Missing items are priced at the highest other offer, so an incomplete package can never look cheaper.
 const pkg = (p, v) => {
@@ -170,20 +175,22 @@ const cardsView = rows => `<div class="cards">${rows.map(p => { const last = p.c
   <footer><span class="row s">${av(staff(p.owner).name, staff(p.owner).c)} ${personL(p.owner)}</span><span class="row"><a class="link s" href="#p/${p.id}/talk">${plural(p.comments.length, 'message')}</a><a class="btn sm" href="#p/${p.id}">Details</a></span></footer></article>`; }).join('')}</div>`;
 
 /* ---------- procurement detail ---------- */
-const actions = p => {
+const actions = (p, onCompare) => {
   if (!canAct()) return '';
   const b = (act, l, cls = '') => `<button class="btn sm ${cls}" data-act="${act}" data-p="${p.id}">${l}</button>`;
-  return { draft: b('publish', 'Publish to vendors'), open: b('closebid', 'Close bidding now', 'q'), submitted: b('review', 'Mark evaluation reviewed') + b('hold', 'Put on hold', 'q'), reviewed: `<a class="btn sm" href="#p/${p.id}/compare">Choose a vendor</a>` + b('hold', 'Put on hold', 'q'), onhold: b('resume', 'Resume'), awarded: b('closep', 'Purchase order issued, close'), closed: '' }[p.st];
+  return { draft: b('publish', 'Publish to vendors'), open: b('closebid', 'Close bidding now', 'q'), submitted: b('review', 'Mark evaluation reviewed') + b('hold', 'Put on hold', 'q'), reviewed: (onCompare ? '' : `<a class="btn sm" href="#p/${p.id}/compare">Choose a vendor</a>`) + b('hold', 'Put on hold', 'q'), onhold: b('resume', 'Resume'), awarded: b('closep', 'Purchase order issued, close'), closed: '' }[p.st];
 };
 const detail = (id, tab = '', sub) => {
   const p = P(id); if (!p) return `<div class="empty"><p class="strong">Procurement not found.</p><a class="btn sm" href="#procs">Back to procurements</a></div>`;
-  const body = tab === 'compare' ? compare(p, sub) : tab === 'talk' ? talk(p) : tab === 'log' ? activity(p) : overview(p);
-  return `<a class="link s" href="#procs">← Procurements</a>
-  <div class="title"><div class="col" style="gap:6px"><span class="num s muted">${p.no}</span><h1>${esc(p.name)}</h1><div class="row wrap">${stB(p)}<span class="s muted">${esc(ST_MEAN[p.st])}</span></div></div><div class="row wrap noprint">${actions(p)}</div></div>
+  const cmp = tab === 'compare' && offered(p).length;
+  const body = cmp ? '' : tab === 'compare' ? noOffers(p) : tab === 'talk' ? talk(p) : tab === 'log' ? activity(p) : overview(p);
+  const intro = `<a class="link s" href="#procs">← Procurements</a>
+  <div class="title"><div class="col" style="gap:6px"><span class="num s muted">${p.no}</span><h1>${esc(p.name)}</h1><div class="row wrap">${stB(p)}<span class="s muted">${esc(ST_MEAN[p.st])}</span></div></div><div class="row wrap noprint">${actions(p, cmp)}</div></div>
   ${p.st === 'onhold' ? `<div class="note w">${I.warn}<div><div class="strong">On hold</div><div class="s">${esc(p.hold)}</div></div></div>` : ''}
   ${p.award ? `<div class="note ok">${I.ok}<div><div class="strong">Awarded to ${vendorL(p.award.v, 1)} for ${rp(pkg(p, p.award.v).real)}</div><div class="s">By ${personL(p.award.by)} on ${fD(p.award.d)}${p.award.note ? '. Reason: ' + esc(p.award.note) : ''}</div></div></div>` : ''}
-  ${tabsNav([['', 'Overview'], ['compare', 'Compare offers'], ['talk', `Questions <span class="num muted">${p.comments.length}</span>`], ['log', 'Activity']].map(([k, l]) => [`p/${p.id}${k ? '/' + k : ''}`, l, k]), tab, 'Procurement sections')}
-  ${body}${demo}`;
+  ${tabsNav([['', 'Overview'], ['compare', 'Compare offers'], ['talk', `Questions <span class="num muted">${p.comments.length}</span>`], ['log', 'Activity']].map(([k, l]) => [`p/${p.id}${k ? '/' + k : ''}`, l, k]), tab, 'Procurement sections')}`;
+  if (cmp) { const c = compare(p, sub); return `<div class="cg"><div class="cgl">${intro}${c.side}</div><section class="cgr" aria-label="Comparison">${c.main}</section></div>${demo}`; }
+  return `${intro}${body}${demo}`;
 };
 const overview = p => {
   const ev = evaluate(p), full = ev.filter(k => !k.miss.length).map(k => k.real), low = full.length ? Math.min(...full) : 0;
@@ -194,45 +201,84 @@ const overview = p => {
   <section class="card"><div class="head"><h2>Vendors</h2>${ev.length > 1 ? `<a class="btn sm" href="#p/${p.id}/compare">Compare ${ev.length} offers</a>` : ''}</div>
     <table class="tbl stk"><thead><tr><th>Vendor</th><th>Offer</th><th class="r">Package</th></tr></thead><tbody>${p.inv.map(v => { const [h, l] = offerState(p, v), k = ev.find(x => x.v === v); return `<tr><td data-l="Vendor">${vendorL(v, 1)}<br><span class="s muted">${esc(V(v).city)}</span></td><td data-l="Offer">${badge(h, l)}${p.offers[v] ? `<br><span class="s muted">${fD(p.offers[v].at)}</span>` : ''}</td><td data-l="Package" class="r num">${k ? rp(k.real) + (k.miss.length ? `<br><span class="s w-t">Missing ${esc(k.miss.join(', '))}</span>` : '') : '—'}</td></tr>`; }).join('')}</tbody></table></section></div>
   <section class="card"><h2>Items</h2><table class="tbl stk"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Budget per unit</th><th class="r">Offers</th><th class="r">Lowest unit price</th></tr></thead><tbody>
-  ${p.items.map((it, i) => { const T = TYPES[it.t], os = offered(p).map(v => p.offers[v].items[i]).filter(Boolean), lo = os.length ? Math.min(...os.flat().map(o => o.price)) : 0; return `<tr><td data-l="Item"><a class="lk" href="#p/${p.id}/compare/${i + 1}">${esc(T.n)}</a><br><span class="s muted">${esc(CATS[T.cat])} · <a class="link" href="#procs/type/${it.t}">other requests</a></span></td><td data-l="Qty" class="r num">${it.q}</td><td data-l="Budget per unit" class="r num">${rp(Math.round(T.base * 1.08 / 1e4) * 1e4)}</td><td data-l="Offers" class="r num">${os.length}/${p.inv.length}</td><td data-l="Lowest" class="r num">${lo ? rp(lo) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`;
+  ${p.items.map((it, i) => { const T = TYPES[it.t], os = offered(p).map(v => p.offers[v].items[i]).filter(Boolean), lo = os.length ? Math.min(...os.flat().map(o => o.price)) : 0; return `<tr><td data-l="Item"><a class="lk" href="#p/${p.id}/compare/${i + 1}">${esc(T.n)}</a><br><span class="s muted">${esc(CATS[T.cat])} · <a class="link" href="#procs/type/${it.t}">other requests</a></span></td><td data-l="Qty" class="r num">${it.q}</td><td data-l="Budget per unit" class="r num">${rp(unitBudget(T))}</td><td data-l="Offers" class="r num">${os.length}/${p.inv.length}</td><td data-l="Lowest" class="r num">${lo ? rp(lo) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`;
 };
 
 /* ---------- comparison ---------- */
+const noOffers = p => `<div class="card empty"><p class="strong">No offers yet.</p><p class="muted">${p.st === 'draft' ? 'Publish the procurement to invite vendors.' : `Offers close ${fD(p.deadline)}.`}</p></div>`;
+// Own line art, one drawing per item type: [shape, extra detail for every other product]. Drawn on 64 × 48.
+const ART = {
+  chair: ['M24 5h16l-2 19H26zM22 24h20v5H22zM32 29v9M20 43l12-5 12 5M32 38v6', 'M19 17v8M45 17v8M17 17h5M42 17h5'],
+  desk: ['M8 14h48v4H8zM12 18v25M52 18v25', 'M36 18h16v13H36zM36 24h16'],
+  sofa3: ['M10 12h44v14H10zM6 20h6v18H6zM52 20h6v18h-6zM12 26h40v12H12zM10 38v4M54 38v4', 'M25 26v12M39 26v12M25 12v14M39 12v14'],
+  sofa2: ['M16 12h32v14H16zM12 20h6v18h-6zM46 20h6v18h-6zM18 26h28v12H18zM16 38v4M48 38v4', 'M32 12v26'],
+  beanbag: ['M27 9c3-3 7-3 10 0 3 8 15 14 15 25 0 8-40 8-40 0 0-11 12-17 15-25z', 'M30 9c-3 10-6 17-6 30M35 9c3 10 5 17 5 30'],
+  cabinet: ['M20 4h24v40H20zM20 14h24M20 24h24M20 34h24M29 9h6M29 19h6M29 29h6M29 39h6', 'M40 8v2'],
+  mtable: ['M10 14h44l6 9H4zM14 23v19M50 23v19', 'M28 17h8v3h-8zM24 23v13M40 23v13'],
+  laptop: ['M15 9h34v24H15zM8 33h48l-4 6H12z', 'M20 14h24v14H20z'],
+  monitor: ['M9 6h46v28H9zM32 34v8M22 42h20', 'M9 29h46M32 31v1'],
+  ups: ['M6 14h52v20H6zM12 20h14v8H12zM34 20h4M34 28h4M44 20h4M44 28h4', 'M6 34v4M58 34v4M53 20v8'],
+  rack: ['M10 4v40M54 4v40M10 14h44M10 27h44M10 40h44', 'M18 6h11v8H18zM35 19h12v8H35zM18 32h11v8H18z'],
+  hpt: ['M14 6h10M19 6v24M14 24h10v12H14zM24 32h32v4H24zM17 40a3 3 0 1 0 6 0 3 3 0 1 0-6 0M48 39a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M12 10h14'],
+};
+const art = (t, name, w = 80) => { const n = [...name].reduce((a, c) => a + c.charCodeAt(0), 0); return `<svg class="art" aria-hidden="true" width="${w}" height="${w * .75}" viewBox="0 0 64 48" style="--c:var(--h-${['grey', 'blue', 'orange', 'indigo', 'green', 'red'][n % 6]})"><path d="${ART[t][0]}"/>${n % 2 ? `<path d="${ART[t][1]}"/>` : ''}</svg>`; };
+const starBar = r => `<span class="st5" style="--r:${r}" aria-hidden="true">★★★★★</span>`;
+const chg = (up, good, text) => `<span class="chg ${good ? 'ok-t' : 'd-t'}"><i aria-hidden="true">${up ? '▲' : '▼'}</i> ${text}</span>`;
+const against = (n, base, words) => n === base ? '' : chg(n > base, n < base, `${Math.max(1, Math.round(Math.abs(n / base - 1) * 100))}% ${words[n > base ? 0 : 1]}`);
+const offerNo = (p, v) => `No. ${p.id.slice(1)}-${String(p.inv.indexOf(v) + 1).padStart(2, '0')}`;
+
+// Returns the left block (vendors, score, award) and the comparison card.
 const compare = (p, sub) => {
-  const all = offered(p);
-  if (!all.length) return `<div class="card empty"><p class="strong">No offers yet.</p><p class="muted">${p.st === 'draft' ? 'Publish the procurement to invite vendors.' : `Offers close ${fD(p.deadline)}.`}</p></div>`;
-  const hidden = S.hide[p.id] || [], vs = all.filter(v => !hidden.includes(v)), tab = Math.min(+sub || 0, p.items.length), ev = evaluate(p, vs), topV = rank(ev)[0]?.v;
-  const sel = all.length > 2 ? `<div class="row wrap"><span class="s muted">Compare</span><div class="chips" role="group" aria-label="Vendors to compare">${all.map(v => `<button class="chip" aria-pressed="${!hidden.includes(v)}" data-hide="${v}" data-p="${p.id}">${esc(V(v).short)}</button>`).join('')}</div></div>` : '';
-  const tabs = tabsNav(['Package', ...p.items.map(it => `${TYPES[it.t].n} ×${it.q}`)].map((l, i) => [`p/${p.id}/compare/${i}`, esc(l), i]), tab, 'Package or item');
-  const awardable = canAct() && ['submitted', 'reviewed'].includes(p.st);
-  const head = `<thead><tr><th scope="col">${tab ? esc(TYPES[p.items[tab - 1].t].n) : 'Vendor'}</th>${vs.map(v => `<th scope="col" class="${p.award?.v === v ? 'won' : ''}"><div class="col" style="gap:4px">${vendorL(v, 1)}<span class="s muted">Offer ${fD(p.offers[v].at)}</span>${p.award?.v === v ? badge('green', 'Awarded') : v === topV && vs.length > 1 ? badge('indigo', 'Top score') : ''}</div></th>`).join('')}</tr></thead>`;
+  const all = offered(p), hidden = S.hide[p.id] || [], vs = all.filter(v => !hidden.includes(v)), tab = Math.min(+sub || 0, p.items.length), ev = evaluate(p, vs), topV = rank(ev)[0]?.v, many = vs.length > 1;
+  const awardable = canAct() && ['submitted', 'reviewed'].includes(p.st), wonC = v => p.award?.v === v ? 'won' : '';
   const bestOf = (vals, dir) => { const ok = vals.filter(x => x != null); if (vs.length < 2 || ok.length < 2) return () => false; const b = dir < 0 ? Math.min(...ok) : Math.max(...ok); if (ok.every(x => x === b)) return () => false; return x => x != null && x === b; };
-  const row = (label, cells, vals, dir) => { const isB = dir ? bestOf(vals, dir) : () => false; return `<tr><th scope="row">${label}</th>${cells.map((c, i) => vals?.[i] === null ? '<td class="miss">Not offered</td>' : `<td class="${isB(vals?.[i]) ? 'best' : ''} ${p.award?.v === vs[i] ? 'won' : ''}">${c}${isB(vals?.[i]) ? '<br>' + best : ''}</td>`).join('')}</tr>`; };
-  const sec = l => `<tr class="sec"><td colspan="${vs.length + 1}">${l}</td></tr>`;
-  let body;
+  // One row: cells are [value, unit, extra] or null when not offered. The first column only holds the row name for screen readers.
+  const row = (cap, cells, vals, dir, long) => { const isB = dir ? bestOf(vals, dir) : () => false; return `<tr><th scope="row"><span class="sr">${cap}</span></th>${cells.map((c, i) => { if (!c) return '<td class="miss">Not offered</td>'; const b = isB(vals?.[i]), cc = `<span class="cc"><span aria-hidden="true">${cap}</span>${b ? ' ' + best : ''}</span>`;
+    return `<td class="${b ? 'best' : ''} ${wonC(vs[i])} ${long ? 'long' : ''}">${long ? `${cc}<span class="ct">${c[0]}</span>` : `<span class="cv">${c[0]}</span>${c[1] || c[2] ? `<span class="cu">${c[1] || ''} ${c[2] || ''}</span>` : ''}${cc}`}</td>`; }).join('')}</tr>`; };
+  // Free text: a number with a unit is split, short text stays large, longer text goes left-aligned under its caption.
+  const textRow = (cap, ts) => {
+    const m = ts.map(t => t && /^([\d.,]+(?: × [\d.,]+)*) ([a-zA-Z]+)$/.exec(t)), got = ts.filter(Boolean);
+    if (got.length && ts.every((t, i) => !t || m[i])) return row(cap, m.map(x => x && [x[1].replace(/ × /g, '<small> × </small>'), x[2]]));
+    return row(cap, ts.map(t => t && [esc(t)]), null, 0, got.some(t => t.length > 15));
+  };
+  const time = m => months(m).split(' '), certs = c => [esc(c[0]), esc(c.slice(1).join(', '))], dayY = d => { const x = fD(d).split(' '); return [x.slice(0, 2).join(' '), x[2]]; };
+  const col0 = l => `<th class="c0"><span class="sr">${l}</span></th>`;
+  let head, body, foot = '';
   if (!tab) {
-    body = sec('Evaluation') + row('Score <span class="muted">(of 100)</span>', ev.map(k => `<div class="sbar2"><span class="track"><i style="width:${k.score}%"></i></span><span class="num strong">${k.score.toFixed(1)}</span></div>${k.miss.length ? '<span class="s w-t">Incomplete, cannot be top</span>' : ''}`), ev.map(k => k.miss.length ? undefined : +k.score.toFixed(1)), 1)
-      + row('Package total', ev.map(k => `<span class="num strong">${rp(k.real)}</span>${k.miss.length ? `<br><span class="s muted">Scored as ${rp(k.total)}</span>` : ''}`), ev.map(k => k.miss.length ? undefined : k.total), -1)
-      + row('Against budget', ev.map(k => { const d = k.real - p.budget; return `<span class="num ${d > 0 ? 'd-t' : 'ok-t'}">${d > 0 ? '+' : '−'}${rp(Math.abs(d))}</span>`; }))
-      + row('Items offered', ev.map(k => k.miss.length ? `<span class="w-t strong">${p.items.length - k.miss.length} of ${p.items.length}</span><br><span class="s">Missing ${esc(k.miss.join(', '))}</span>` : `<span class="ok-t strong">All ${p.items.length}</span>`))
-      + sec('Delivery and after-sales') + row('Longest lead time', ev.map(k => `<span class="num">${k.lead}</span> days`), ev.map(k => k.lead), -1)
-      + row('Shortest warranty', ev.map(k => months(k.warranty)), ev.map(k => k.warranty), 1)
-      + row('Average rating', ev.map(k => stars(+k.rating.toFixed(1))), ev.map(k => +k.rating.toFixed(1)), 1)
-      + row('Certification', ev.map(k => esc(k.certs.join(', '))))
-      + sec('Terms') + row('Payment', vs.map(v => esc(p.offers[v].pay))) + row('Offer valid until', vs.map(v => fD(p.offers[v].valid))) + row('Vendor note', vs.map(v => esc(p.offers[v].note) || '<span class="muted">—</span>'))
-      + (awardable ? `<tr><th scope="row">Decision</th>${vs.map(v => `<td><button class="btn sm" data-act="award" data-p="${p.id}" data-v="${v}">Award to ${esc(V(v).short)}</button></td>`).join('')}</tr>` : '');
+    const rB = bestOf(ev.map(k => +k.rating.toFixed(1)), 1);
+    head = `<tr>${col0('Measure')}${ev.map(k => { const v = k.v, r = +k.rating.toFixed(1); return `<th scope="col" class="vh ${rB(r) ? 'best' : ''} ${wonC(v)}"><div><a class="vn" href="#v/${v}" title="${esc(V(v).name)}">${esc(V(v).short)}</a><span class="cu">${offerNo(p, v)}</span><span class="cc">${fD(p.offers[v].at)}</span><span class="room">${p.award?.v === v ? badge('green', 'Awarded') : v === topV && many ? badge('indigo', 'Top score') : ''}</span>${starBar(r)}<span class="cc"><span class="sr">Average rating </span><b class="strong">${r.toFixed(1)}</b> of 5${rB(r) ? ' ' + best : ''}</span></div></th>`; }).join('')}</tr>`;
+    body = row('Score', ev.map(k => [k.score.toFixed(1), 'of 100', k.miss.length ? '<span class="cx w-t">Incomplete, cannot be top</span>' : '']), ev.map(k => k.miss.length ? undefined : +k.score.toFixed(1)), 1)
+      + row('Package total', ev.map(k => [grp(k.real), 'rupiah', k.miss.length ? `<span class="cx">Scored as ${rp(k.total)}</span>` : '']), ev.map(k => k.miss.length ? undefined : k.total), -1)
+      + row('Against budget', ev.map(k => [grp(Math.abs(k.real - p.budget)), 'rupiah', against(k.real, p.budget, ['over', 'under'])]))
+      + row('Items offered', ev.map(k => [`${p.items.length - k.miss.length}<small> of </small>${p.items.length}`, plural(p.items.length, 'item').split(' ')[1], k.miss.length ? `<span class="cx w-t">Missing ${esc(k.miss.join(', '))}</span>` : '']))
+      + row('Longest lead time', ev.map(k => [k.lead, 'days']), ev.map(k => k.lead), -1)
+      + row('Shortest warranty', ev.map(k => time(k.warranty)), ev.map(k => k.warranty), 1)
+      + row('Certification', ev.map(k => certs(k.certs)))
+      + row('Payment', vs.map(v => [esc(p.offers[v].pay)]), null, 0, 1) + row('Offer valid until', vs.map(v => dayY(p.offers[v].valid))) + row('Vendor note', vs.map(v => [esc(p.offers[v].note) || 'No note']), null, 0, 1);
   } else {
-    const i = tab - 1, it = p.items[i], T = TYPES[it.t], os = vs.map(v => opt(p, v, i)), val = f => os.map(o => o ? f(o) : null);
-    body = `<tr><th scope="row">Product</th>${vs.map((v, k) => { const list = p.offers[v].items[i]; if (!list) return '<td class="miss">Not offered</td>'; const cur = os[k];
-      return `<td><div class="col" style="gap:8px"><div class="ph" aria-hidden="true">${esc(ini(cur.name))}</div>${list.length > 1 ? ddw(`opt-${v}-${i}`, `<span class="ell">${esc(cur.name)}</span>`, list.map((o, j) => `<button role="menuitemradio" aria-checked="${o === cur}" data-opt="${j}" data-v="${v}" data-i="${i}" data-p="${p.id}"><span class="strong">${esc(o.name)}</span><small>${rp(o.price)} · ${o.lead} days · ${months(o.warranty)}</small></button>`).join(''), 'l', `Product from ${V(v).short}: ${cur.name}`) + `<span class="s muted">${list.length} options from this vendor</span>` : `<span class="strong">${esc(cur.name)}</span>`}</div></td>`; }).join('')}</tr>`
-      + sec('Price') + row('Unit price', val(o => `<span class="num strong">${rp(o.price)}</span>`), val(o => o.price), -1) + row(`Line total ×${it.q}`, val(o => `<span class="num">${rp(o.price * it.q)}</span>`), val(o => o.price * it.q))
-      + sec('Specification') + T.rows.map(r => row(esc(r), val(o => esc(o.spec[r])), val(() => 0))).join('')
-      + sec('Delivery and after-sales') + row('Lead time', val(o => `<span class="num">${o.lead}</span> days`), val(o => o.lead), -1) + row('Warranty', val(o => months(o.warranty)), val(o => o.warranty), 1)
-      + row('Rating', val(o => `${stars(o.rating)}<br><span class="s muted">${o.reviews} reviews</span>`), val(o => o.rating), 1) + row('Certification', val(o => esc(o.certs.join(', '))), val(() => 0));
+    const i = tab - 1, it = p.items[i], T = TYPES[it.t], os = vs.map(v => shown(p, v, i)), off = vs.map(v => opt(p, v, i)), val = f => os.map((o, k) => o ? f(o, off[k], o !== off[k]) : null);
+    head = `<tr class="slim">${col0(esc(T.n))}${vs.map(v => `<th scope="col" class="${wonC(v)}"><a class="vn" href="#v/${v}">${esc(V(v).short)}</a></th>`).join('')}</tr>
+    <tr class="prod"><th scope="row" class="c0"><span class="sr">Product</span></th>${vs.map((v, k) => { const list = p.offers[v].items[i], cur = os[k], key = `opt-${v}-${i}`; if (!list) return '<td class="miss">Not offered</td>';
+      return `<td class="${pop === key ? 'on' : ''}">${pop === key ? '<i class="dim"></i>' : ''}${ddw(key, `<span class="pn">${esc(cur.name)}</span>`, list.map((o, j) => `<button type="button" role="menuitemradio" aria-checked="${o === cur}" data-opt="${j}" data-v="${v}" data-i="${i}" data-p="${p.id}">${art(it.t, o.name, 32)}<span class="on"><span class="strong ell">${esc(o.name)}</span><small>${rp(o.price)}${j ? '' : ', as offered'}</small></span>${o === cur ? I.ok : ''}</button>`).join(''), k === 0 ? 'l' : k === vs.length - 1 ? '' : 'mid', `Product from ${V(v).short}: ${cur.name}. Preview another`)}</td>`; }).join('')}</tr>`;
+    const days = (a, b, w) => a === b ? '' : chg(a > b, w ? a > b : a < b, `${w ? months(Math.abs(a - b)) : plural(Math.abs(a - b), 'day')} vs offer`);
+    body = `<tr class="pic"><th scope="row"><span class="sr">Picture</span></th>${os.map((o, k) => o ? `<td class="${wonC(vs[k])}">${art(it.t, o.name)}${o !== off[k] ? `<span class="cx">${badge('orange', 'Preview')}</span>` : ''}</td>` : '<td class="miss">Not offered</td>').join('')}</tr>`
+      + row('Unit price', val((o, b, pv) => [grp(o.price), 'rupiah', pv ? against(o.price, b.price, ['vs offer', 'vs offer']) : against(o.price, unitBudget(T), ['over budget', 'under budget'])]), val(o => o.price), -1)
+      + row(`Line total, ${it.q} units`, val(o => [grp(o.price * it.q), 'rupiah']))
+      + T.rows.map(r => textRow(esc(r), val(o => o.spec[r]))).join('')
+      + row('Lead time', val((o, b) => [o.lead, 'days', days(o.lead, b.lead)]), val(o => o.lead), -1) + row('Warranty period', val((o, b) => [...time(o.warranty), days(o.warranty, b.warranty, 1)]), val(o => o.warranty), 1)
+      + row('Rating', val(o => [o.rating.toFixed(1), starBar(o.rating), `<span class="cx">${plural(o.reviews, 'review')}</span>`]), val(o => o.rating), 1) + row('Certification', val(o => certs(o.certs)));
+    foot = `<div class="row wrap s muted cfoot"><span class="grow">Choosing another product is a preview. The offer, scores and award stay the same.</span>${vs.some(v => previewed(p, v)) ? `<button class="btn q sm" data-act="unpreview" data-p="${p.id}">Show offered products</button>` : ''}</div>`;
   }
-  return `<div class="col" style="gap:12px">${sel}${tabs}
-  <div class="cmpw"><table class="ctab">${head}<tbody>${body}</tbody></table></div>
-  ${!tab ? `<details class="card"><summary class="strong" style="cursor:pointer">How the score works</summary><div class="col"><p class="s">Each package uses the product picked in each item tab. Missing items are priced at the highest other offer for that item, so an incomplete package can never look cheaper.</p>${Object.entries(WEIGHTS).map(([k, w]) => `<div class="wbar"><span>${{ price: 'Package price', lead: 'Lead time', warranty: 'Warranty', rating: 'Rating' }[k]}</span><span class="track"><i style="width:${w * 2}%"></i></span><span class="num s">${w}%</span></div>`).join('')}<p class="s muted">Lowest price, shortest lead time, longest warranty and highest rating each score 100; the others score in proportion.</p></div></details>` : ''}</div>`;
+  const full = ev.map(k => k.miss.length ? undefined : k.total), lo = bestOf(full, -1), fast = bestOf(ev.map(k => k.lead), -1), war = bestOf(ev.map(k => k.warranty), 1);
+  const side = `<section class="card vl"><div class="head"><h2>${awardable ? 'Choose a vendor' : 'Vendors'}</h2>${all.length > 2 ? '<span class="s muted">Tick to compare</span>' : ''}</div><ul aria-label="Vendors to compare">${all.map(v => { const n = vs.indexOf(v), k = ev[n], nm = esc(V(v).short);
+    const good = k && many ? [v === topV && 'Top score', lo(full[n]) && 'Lowest total', fast(k.lead) && 'Shortest lead time', war(k.warranty) && 'Longest warranty'].filter(Boolean) : [];
+    return `<li>${all.length > 2 ? `<button class="vt" aria-pressed="${!!k}" data-hide="${v}" data-p="${p.id}"><i>${k ? I.ok : ''}</i>${nm}</button>` : `<span class="strong">${nm}</span>`}${awardable && k ? `<button class="btn sm" data-act="award" data-p="${p.id}" data-v="${v}" aria-label="Award to ${nm}">Award</button>` : p.award?.v === v ? badge('green', 'Awarded') : ''}
+    ${k ? `<div class="vf"><span>Score <b class="strong">${k.score.toFixed(1)}</b></span><span>${rp(k.real)}</span></div>` : '<div class="vf muted">Not in the comparison</div>'}
+    ${good.length ? `<div class="vf ok-t">${I.ok} ${good.join(', ')}</div>` : ''}${k?.miss.length ? `<div class="vf w-t">Missing ${esc(k.miss.join(', '))}</div>` : ''}${k && previewed(p, v) ? `<div class="vf muted">Preview total ${rp(previewTotal(p, v))}, not saved to the offer</div>` : ''}</li>`; }).join('')}</ul></section>
+  <details class="card"><summary class="strong" style="cursor:pointer">How the score works</summary><div class="col"><p class="s">Each package uses the product the vendor offered first; previews do not count. Missing items are priced at the highest other offer for that item, so an incomplete package can never look cheaper.</p>${Object.entries(WEIGHTS).map(([k, w]) => `<div class="wbar"><span>${{ price: 'Package price', lead: 'Lead time', warranty: 'Warranty', rating: 'Rating' }[k]}</span><span class="track"><i style="width:${w * 2}%"></i></span><span class="num s">${w}%</span></div>`).join('')}<p class="s muted">Lowest price, shortest lead time, longest warranty and highest rating each score 100; the others score in proportion.</p></div></details>`;
+  const main = `${tabsNav(['Package', ...p.items.map(it => `${TYPES[it.t].n.replace(/ \(.*/, '')} ×${it.q}`)].map((l, i) => [`p/${p.id}/compare/${i}`, esc(l), i]), tab, 'Package or item').replace('class="tabs"', 'class="tabs itabs"')}
+  <div class="cmpw" tabindex="0" role="region" aria-label="Vendor columns, scroll to see more"><table class="ctab" style="--n:${vs.length}"><caption class="sr">${tab ? esc(TYPES[p.items[tab - 1].t].n) : 'Package'}, ${plural(vs.length, 'vendor')} side by side</caption><thead>${head}</thead><tbody>${body}</tbody></table></div>${foot}`;
+  return { side, main };
 };
 const awardDlg = (p, v) => {
   const k = evaluate(p).find(x => x.v === v), t = top(p), notTop = t.v !== v;
@@ -297,7 +343,7 @@ const render = () => {
   save();
 };
 const safe = () => { try { render(); } catch (e) { $('#view').innerHTML = '<div class="note d">Something went wrong: ' + esc(e.message) + ' <button class="link" data-act="reset">Reset demo data</button></div>'; console.error(e); } };
-const reR = () => { const y = scrollY; safe(); scrollTo(0, y); };
+const reR = () => { const y = scrollY, c = $('.cmpw'), x = c?.scrollLeft, t = c?.scrollTop, n = $('.itabs')?.scrollLeft; safe(); scrollTo(0, y); if (c && $('.cmpw')) { $('.cmpw').scrollTo?.(x, t); $('.itabs').scrollLeft = n; } };
 
 /* ---------- events ---------- */
 const setStatus = (p, st, a, message, x = '') => { snap(); p.st = st; log(p, a, x); save(); toast(message, 1); reR(); };
@@ -306,7 +352,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button, a'), d = b?.dataset || {};
   if (pop && !e.target.closest('.pop') && d.pop !== pop) { pop = null; if (!d.pop) { reR(); if (!b) return; } }
   if (!b) return;
-  if (d.pop) { pop = pop === d.pop ? null : d.pop; if (pop === 'bell') S.bellSeen = bellKey(); reR(); return; }
+  if (d.pop) { pop = pop === d.pop ? null : d.pop; if (pop === 'bell') S.bellSeen = bellKey(); reR(); if (pop?.startsWith('opt-')) { const m = $('.ctab .pop'); m.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); m.querySelector('[aria-checked=true]').focus({ preventScroll: true }); } return; }
   if (b.closest('.pop') && b.tagName === 'A') pop = null;
   if (d.theme != null) { S.theme = d.theme; pop = null; save(); reR(); return; }
   if (d.as) { S.user = d.as; signErr = ''; save(); location.hash = 'procs'; safe(); return; }
@@ -314,7 +360,7 @@ document.addEventListener('click', e => {
   if (d.sort) { view.sort = d.sort; pop = null; reR(); return; }
   if (d.layout) { S.layout = d.layout; save(); reR(); return; }
   if (d.hide) { const h = S.hide[d.p] ||= [], i = h.indexOf(d.hide); if (i >= 0) h.splice(i, 1); else if (offered(P(d.p)).length - h.length > 2) h.push(d.hide); else { toast('Keep at least two vendors to compare.'); return; } save(); reR(); return; }
-  if (d.opt != null) { ((S.pick[d.p] ||= {})[d.v] ||= {})[d.i] = +d.opt; pop = null; save(); toast(`${V(d.v).short}: ${opt(P(d.p), d.v, +d.i).name} picked, package recalculated`); reR(); return; }
+  if (d.opt != null) { ((S.pick[d.p] ||= {})[d.v] ||= {})[d.i] = +d.opt; const k = pop; pop = null; save(); const p = P(d.p), o = shown(p, d.v, +d.i); toast(`${V(d.v).short}: ${o.name} ${o === opt(p, d.v, +d.i) ? 'shown, as offered' : 'previewed. The offer, scores and award stay the same'}`); reR(); $(`[data-pop="${k}"]`)?.focus(); return; }
   if (d.reply != null) { replyTo = d.reply || null; postErr = ''; reR(); $('#ct')?.focus(); return; }
   const p = d.p && P(d.p);
   switch (d.act) {
@@ -327,6 +373,7 @@ document.addEventListener('click', e => {
     case 'review': setStatus(p, 'reviewed', 'Evaluation reviewed', 'Marked as reviewed'); break;
     case 'hold': dlg(`<h2>Put on hold</h2><label class="field" for="hr"><span class="req">Reason</span><span class="hint">Shown to the requester and the team</span><textarea id="hr"></textarea><span class="em" hidden>Write a reason.</span></label>${dlgBtns('Put on hold')}`, f => { const r = f.querySelector('#hr').value.trim(); if (!r) { reqErr(f, '#hr'); return false; } snap(); p.hold = r; p.st = 'onhold'; log(p, 'Put on hold', r); save(); toast('Put on hold', 1); reR(); }); break;
     case 'resume': setStatus(p, offered(p).length ? 'submitted' : 'open', 'Resumed', 'Resumed'); break;
+    case 'unpreview': delete S.pick[p.id]; save(); toast('Back to the offered products'); reR(); break;
     case 'award': awardDlg(p, d.v); break;
     case 'closep': setStatus(p, 'closed', 'Purchase order issued, procurement closed', 'Procurement closed'); break;
   }
@@ -341,15 +388,21 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.user) { e.preventDefault(); if (!$('#dlg').open) cmdk(); return; }
+  if (/^Arrow(Up|Down)$/.test(e.key) && e.target.closest?.('.ctab .pop')) { e.preventDefault(); const o = $$('.ctab .pop button'); o[(o.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : o.length - 1)) % o.length].focus(); return; }
   if (e.key === 'Escape' && pop) { const k = pop; pop = null; reR(); $(`[data-pop="${k}"]`)?.focus(); }
 });
-addEventListener('hashchange', () => { pop = null; replyTo = null; postErr = ''; if ($('#dlg').open) $('#dlg').close(); safe(); scrollTo(0, 0); });
+// Switching item tabs keeps the page and the vendor columns where they are.
+const cmpOf = u => /#(p\/\w+\/compare)/.exec(u)?.[1];
+addEventListener('hashchange', e => { pop = null; replyTo = null; postErr = ''; if ($('#dlg').open) $('#dlg').close();
+  if (cmpOf(e.newURL) && cmpOf(e.newURL) === cmpOf(e.oldURL)) { reR(); const t = $('.itabs [aria-selected=true]'), n = $('.itabs'); if (t) { $('.cmpw').scrollTop = 0; n.scrollLeft = t.offsetLeft - n.offsetLeft - (n.clientWidth - t.offsetWidth) / 2; t.focus({ preventScroll: true }); } return; }
+  safe(); scrollTo(0, 0); });
 
 /* ---------- boot ---------- */
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
 const okP = p => p && typeof p.id === 'string' && ST[p.st] && Array.isArray(p.items) && Array.isArray(p.inv) && p.offers && typeof p.offers === 'object' && Array.isArray(p.log) && Array.isArray(p.comments);
 const okS = x => x && x.v === 1 && Array.isArray(x.procs) && x.procs.length === PROCS.length && x.procs.every(okP) && x.pick && typeof x.pick === 'object' && x.hide && typeof x.hide === 'object';
 if (!okS(S)) { const o = S && typeof S === 'object' ? S : {}; S = fresh(); if (typeof o.user === 'string') S.user = o.user; if (typeof o.theme === 'string') S.theme = o.theme; }
+else S.procs.forEach(p => p.offers = clone(PROCS.find(x => x.id === p.id)?.offers || p.offers)); // offers are read-only here, so older saved states get the full product lists
 new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme); } catch (e) { }
 safe();

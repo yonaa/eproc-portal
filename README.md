@@ -13,7 +13,7 @@ Clickable demo (POC) of an e-procurement tool for PT Kalandra Pangan Distribusi,
 - Sign in with a demo account (procurement team or requester; requesters are read-only)
 - Procurements as a list or as cards, status chips with counts, search, sort, filters by person, vendor or item
 - Procurement detail: request, invited vendors and their offer state, items with budget and lowest price
-- Compare offers: all vendors side by side with horizontal scroll and a sticky label column, pick which vendors to compare, a Package tab and one tab per item, a product dropdown per vendor, best value marked per row, weighted score (price 50, lead time 20, warranty 15, rating 15)
+- Compare offers: equal vendor columns in one card with a fixed header and sideways scroll, vendors, scores and the award beside it, a Package tab and one tab per item, a product dropdown per vendor that previews alternatives without changing the offer, scores or award, best value marked in the cell, weighted score (price 50, lead time 20, warranty 15, rating 15)
 - Missing items are priced at the highest other offer, and an incomplete package cannot be the top score
 - Award with a required reason when it is not the recommended package, undo, hold with reason, resume, close
 - Questions and answers per procurement, activity log, vendor profiles, notifications, Ctrl K search

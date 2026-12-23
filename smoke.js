@@ -35,7 +35,7 @@ $('#se').value = 'nadia.purba@kalandra.example'; await submit($('#sf'));
 ok(st().user === 's2' && /Procurements/.test($('h1').textContent), 'signed in as Nadia');
 ok($$('#nav a').length === 2 && $('#nav a.on').textContent === 'Procurements', 'nav');
 
-// fictional data only: no brand from the Figma file, no phone-spec placeholders
+// fictional data only: no real brand, no phone-spec placeholders
 const all = d.documentElement.outerHTML;
 ok(!/Astra|Agro Lestari|Gorilla|titanium|Acidity|bastard|Jackie/i.test(all), 'no real brand or placeholder leftovers');
 ok(/Demo data\. Fictional/.test(txt()), 'demo note');
@@ -64,7 +64,7 @@ ok(/Head office furniture/.test($('h1').textContent) && /Offers in/.test(txt()),
 ok(/Missing Bean bag/.test(txt()) && /Missing Work desk/.test(txt()), 'missing items shown');
 await nav('p/P041/compare');
 const heads = $$('.ctab thead th'); ok(heads.length === 6, 'five vendors side by side ' + heads.length);
-ok(/Top score/.test($('.ctab thead').textContent) && $$('.ctab td.best').length >= 4, 'best markers');
+ok(/Top score/.test($('.ctab thead').textContent) && $$('.ctab .best .bt').length >= 4, 'best markers');
 ok($$('.tabs[aria-label="Package or item"] a').length === 6, 'package + 5 item tabs');
 await click($('[data-hide="v5"]')); ok($$('.ctab thead th').length === 5, 'hide a vendor');
 await click($('[data-hide="v5"]')); ok($$('.ctab thead th').length === 6, 'show it again');
@@ -73,10 +73,27 @@ ok(/Office chair/.test($('.ctab thead th').textContent) && /Adjustments/.test(tx
 const dd = $('.ctab [data-pop^="opt-"]');
 if (dd) {
   const [, v, i] = dd.dataset.pop.split('-'), before = $('.ctab').textContent;
-  await click(dd); ok($$('.pop [data-opt]').length >= 2, 'product dropdown options');
-  await click($$('.pop [data-opt]')[1]);
-  ok(st().pick.P041[v][i] === 1 && !$('.pop') && $('.ctab').textContent !== before, 'product picked, recalculated');
+  // picking is a preview: the column changes; saved offers, scores, totals and awards do not
+  const facts = () => $$('.vl li').map(li => li.querySelector('.vf').textContent).join('|'), col = dd.closest('td').cellIndex;
+  const others = () => $$('.ctab tbody tr').map(r => [...r.cells].filter((_, k) => k && k !== col).map(c => c.querySelector('.cv')?.textContent || c.textContent).join()).join();
+  const saved = JSON.stringify(st().procs), scores = facts(), rest = others(), key = dd.dataset.pop;
+  const press = async k => { d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await sleep(); };
+  await click(dd); ok($$('.pop [data-opt]').length >= 3 && $$('.pop [data-opt] svg.art').length === $$('.pop [data-opt]').length, 'product dropdown options with pictures');
+  ok($$('.pop [aria-checked="true"]').length === 1 && $('.pop [aria-checked="true"]') === d.activeElement && $('.dim'), 'current product checked and focused, rest dimmed');
+  await press('ArrowDown'); ok(d.activeElement.dataset.opt === '1', 'arrow key moves in the dropdown');
+  await press('Escape'); ok(!$('.pop') && d.activeElement.dataset.pop === key && $('.ctab').textContent === before, 'Escape closes the dropdown, focus returns');
+  await click($(`[data-pop="${key}"]`)); await click($$('.pop [data-opt]')[1]);
+  ok(st().pick.P041[v][i] === 1 && !$('.pop') && $('.ctab').textContent !== before, 'product picked, column updated');
+  ok(/Preview/.test($('.ctab .pic').cells[col].textContent) && others() === rest && /is a preview/.test(txt()), 'only that column changes, marked as preview');
+  ok(JSON.stringify(st().procs) === saved && facts() === scores, 'saved offers, scores and totals unchanged by a preview');
+  await nav('p/P045/compare/2'); const won = $('.note.ok').textContent, wsaved = JSON.stringify(st().procs), a = st().procs.find(p => p.id === 'P045').award.v;
+  await click($(`[data-pop="opt-${a}-1"]`)); await click($$('.pop [data-opt]')[2]);
+  ok(st().pick.P045[a][1] === 2 && $('.note.ok').textContent === won && JSON.stringify(st().procs) === wsaved, 'award unchanged by a preview');
+  await click($('[data-act="unpreview"]')); ok(!st().pick.P045 && !/vs offer/.test($('.ctab').textContent), 'back to offered products');
+  await nav('p/P041/compare/1');
 } else ok(false, 'no product dropdown on chair tab');
+ok(st().procs.every(p => Object.values(p.offers).every(o => o.items.every(l => !l || l.length >= 3))), 'every offered item has alternatives');
+ok($$('.ctab tbody tr').every(r => r.cells[0].getAttribute('scope') === 'row' && r.cells[0].textContent.trim()) && $$('.ctab thead tr:first-child th[scope="col"]').length === 5, 'row and column headers for screen readers');
 await nav('p/P041/compare/5'); ok($$('.ctab tbody tr')[0].querySelectorAll('td.miss').length === 1, 'not offered cell for bean bag');
 
 // award a vendor that is not top: reason required, then undo

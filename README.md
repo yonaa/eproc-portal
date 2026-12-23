@@ -2,9 +2,10 @@
 
 Clickable demo (POC) of an e-procurement tool for PT Kalandra Pangan Distribusi, a fictional food-service distributor. Built from an EProc comparison-table design and restyled in the Time Blocking design style (dark and light, teal outline buttons, Libre Franklin with Tomorrow for figures). Demo data only: company, people, vendors and products are invented.
 
-- Live demo: https://yonaa.github.io/eproc-portal/
-- Single self-contained page: `index.html` (vanilla JS, no backend, state in localStorage)
-- Source: `src/` (head, TB base CSS, eproc CSS, embedded fonts, seeded data library, app); `./build.sh` concatenates it into `index.html`
+- Introduction: https://yonaa.github.io/eproc-portal/
+- Demo: https://yonaa.github.io/eproc-portal/demo/
+- Single self-contained page: `demo/index.html` (vanilla JS, no backend, state in localStorage)
+- Source: `src/` (head, TB base CSS, eproc CSS, embedded fonts, seeded data library, app); `./build.sh` concatenates it into `demo/index.html`
 - Test: `node smoke.js` (jsdom integration smoke test; set `JSDOM_PATH` if jsdom lives elsewhere)
 
 ## What it does
@@ -17,7 +18,7 @@ Clickable demo (POC) of an e-procurement tool for PT Kalandra Pangan Distribusi,
 - Award with a required reason when it is not the recommended package, undo, hold with reason, resume, close
 - Questions and answers per procurement, activity log, vendor profiles, notifications, Ctrl K search
 
-claude.ai artifact: https://claude.ai/artifact/4LgJVH4wLsgNxN1KMfhW4C (slug 1b0ac49d-533d-43eb-be2a-e22625ab1c6d). Republish index.html there after every push.
+claude.ai artifact: https://claude.ai/artifact/4LgJVH4wLsgNxN1KMfhW4C (slug 1b0ac49d-533d-43eb-be2a-e22625ab1c6d). Republish demo/index.html there after every push.
 
 ## Spacing
 

@@ -1,6 +1,6 @@
 // jsdom smoke test: node smoke.js  (jsdom from the TB project's node_modules; set JSDOM_PATH to override)
 const { JSDOM } = require(process.env.JSDOM_PATH || 'jsdom');
-const html = require('fs').readFileSync(__dirname + '/index.html', 'utf8');
+const html = require('fs').readFileSync(__dirname + '/demo/index.html', 'utf8');
 const KEY = 'kal-eproc-v1';
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };

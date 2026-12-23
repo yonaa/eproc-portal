@@ -1,5 +1,5 @@
 // jsdom smoke test: node smoke.js  (jsdom from the TB project's node_modules; set JSDOM_PATH to override)
-const { JSDOM } = require(process.env.JSDOM_PATH || '/Users/y444t0f6lp/Claude/Dari Scratchpad/timeblocking-test/node_modules/jsdom');
+const { JSDOM } = require(process.env.JSDOM_PATH || 'jsdom');
 const html = require('fs').readFileSync(__dirname + '/index.html', 'utf8');
 const KEY = 'kal-eproc-v1';
 let pass = 0, fail = 0;

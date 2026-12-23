@@ -111,7 +111,7 @@ const bellKey = () => notes().map(n => n.href + n.d).join('|');
 
 /* ---------- shell ---------- */
 const route = () => location.hash.slice(1) || 'procs';
-const shell = () => {
+const shell = () => { applyDens();
   const r = route(), u = me(), ns = notes(), unseen = ns.length && S.bellSeen !== bellKey();
   $('#top').innerHTML = `<a class="logo" href="#procs" aria-label="Kalandra eProcurement, home" style="text-decoration:none"><b></b><span class="lt">Kalandra</span> <small>eProcurement</small></a>
   <nav id="nav" aria-label="Main">${[['procs', 'Procurements', /^(procs|p\/)/], ['vendors', 'Vendors', /^(vendors|v\/)/]].map(([h, l, re]) => `<a href="#${h}" class="${re.test(r) ? 'on' : ''}" ${re.test(r) ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
@@ -120,7 +120,7 @@ const shell = () => {
   <div class="ddw"><button class="ghost" data-pop="bell" aria-label="Notifications${unseen ? ', new' : ''}" aria-haspopup="true" aria-expanded="${pop === 'bell'}">${I.bell}${unseen ? '<span class="dot"></span>' : ''}</button>${pop === 'bell' ? `<div class="pop" role="menu" style="width:min(340px,calc(100vw - 30px))"><div class="over" style="padding:8px 12px">Notifications</div>${ns.length ? ns.slice(0, 8).map(n => `<a role="menuitem" href="#${n.href}" class="row" style="padding:8px 12px;border-radius:10px;color:var(--text);text-decoration:none;align-items:flex-start">${badge(n.h, n.w)}<span class="s">${esc(n.t)}<br><span class="muted">${fD(n.d)}</span></span></a>`).join('') : '<p class="s muted" style="padding:8px 12px">Nothing new.</p>'}</div>` : ''}</div>
   <div class="ddw"><button class="dd" data-pop="me" aria-haspopup="true" aria-expanded="${pop === 'me'}" aria-label="Account: ${esc(u.name)}">${av(u.name, u.c)}<span class="dsk">${esc(u.name.split(' ')[0])}</span> ${I.chev}</button>${pop === 'me' ? `<div class="pop" role="menu">
     <div style="padding:8px 12px"><div class="strong">${esc(u.name)}</div><div class="s muted">${esc(u.role)}</div></div>
-    <div class="over" style="padding:6px 12px">Theme</div>${[['', 'System'], ['dark', 'Dark'], ['light', 'Light']].map(([k, l]) => `<button role="menuitemradio" aria-checked="${S.theme === k}" data-theme="${k}">${l}</button>`).join('')}
+    ${densMenu()}<div class="over" style="padding:6px 12px">Theme</div>${[['', 'System'], ['dark', 'Dark'], ['light', 'Light']].map(([k, l]) => `<button role="menuitemradio" aria-checked="${S.theme === k}" data-theme="${k}">${l}</button>`).join('')}
     <div class="over" style="padding:6px 12px">Demo</div><button role="menuitem" data-act="signout">Switch account</button><button role="menuitem" data-act="reset">Reset demo data<small>Undo stays available for 6 seconds</small></button></div>` : ''}</div>`;
 };
 

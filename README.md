@@ -18,3 +18,7 @@ Clickable demo (POC) of an e-procurement tool for PT Kalandra Pangan Distribusi,
 - Questions and answers per procurement, activity log, vendor profiles, notifications, Ctrl K search
 
 claude.ai artifact: https://claude.ai/artifact/4LgJVH4wLsgNxN1KMfhW4C (slug 1b0ac49d-533d-43eb-be2a-e22625ab1c6d). Republish index.html there after every push.
+
+## Spacing
+
+Comfort or Compact, in the same menu as the theme. Compact is the default with a mouse on a wide window; touch screens start on Comfort and phones always use it. Test: `node smoke-density.js`.

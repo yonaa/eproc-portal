@@ -230,6 +230,23 @@ dialog{max-height:calc(100dvh - 30px);overflow:auto}
 }
 
 .num,.tn{font-variant-numeric:tabular-nums}
+/* Spacing. Comfort = the styles above. Compact = html.compact, set by density.js for mouse users on wide windows only. */
+.compact body{font-size:14px;line-height:1.4}
+.compact .btn,.compact .ghost,.compact .dd,.compact .dd.scn,.compact .search,.compact .field input:not([type=checkbox]):not([type=radio]),.compact .field select,.compact select,.compact .tabs button,.compact .tabs2 a{min-height:36px}
+.compact .search{height:36px;font-size:14px}.compact .ghost{width:36px;height:36px}.compact .btn{padding:0 12px}
+.compact .field input,.compact .field select,.compact .field textarea{font-size:14px}
+.compact .btn.sm,.compact .dd.sm,.compact .chip,.compact .sg button,.compact #nav a,.compact .mainnav a,.compact .tbl select{min-height:32px}
+.compact .ghost.sm{width:32px;height:32px;min-height:32px}
+.compact .pop button{min-height:32px;padding:6px 12px}.compact .pop .chk{min-height:32px;padding:4px 12px}
+.compact #top{padding-top:6px;padding-bottom:6px}.compact #view{padding-top:15px;padding-bottom:40px;gap:15px}
+.compact .title h1{font-size:24px}.compact h2{font-size:16px}.compact h3{font-size:15px}
+.compact .card{padding:15px;gap:10px}
+.compact .kpis{gap:10px}.compact .kpi{padding:10px 15px;gap:4px}.compact .kpi .v{font-size:24px}
+.compact .tbl td{padding:4px 10px;height:36px}.compact .tbl th{padding:6px 10px}
+.compact .steps button{min-height:36px;padding:4px 10px}.compact .dc{padding:8px 0}
+.compact .lines .ln{padding:6px 0}.compact .oc{padding:8px 12px}.compact .inv{padding:20px;gap:15px}
+.compact .qs button,.compact .qs input{height:34px}.compact .tbl input.q{min-height:32px;font-size:14px}
+.compact .kcol{padding:8px}.compact .kcard{padding:8px;gap:4px}
 </style>
 </head>
 <body>
@@ -387,6 +404,25 @@ PROCS[0].comments = [
 
 // Evaluation weights (percent). Explained on the comparison screen.
 const WEIGHTS = { price: 50, lead: 20, warranty: 15, rating: 15 };
+/* ---------- spacing: Comfort or Compact, same file in every Time Blocking app ----------
+   Compact is the default with a mouse on a wide window. Touch screens start on Comfort; phones always use it.
+   One choice is shared by all apps on the same site. */
+const densPick = v => { try { if (v) localStorage.setItem('tb-density', v); return localStorage.getItem('tb-density'); } catch (e) { return v; } };
+let densV = densPick();
+const densCan = () => matchMedia('(pointer: fine)').matches && innerWidth > 900 && densHere();
+const densWant = () => densV ? densV === 'compact' : !matchMedia('(any-pointer: coarse)').matches;
+const applyDens = () => document.documentElement.classList.toggle('compact', densCan() && densWant());
+const densMenu = () => { if (!densCan()) return ''; const id = document.documentElement.lang === 'id'; return `<div class="over" style="padding:6px 12px">${id ? 'Kerapatan' : 'Spacing'}</div>${[['comfort', id ? 'Lega' : 'Comfort'], ['compact', id ? 'Rapat' : 'Compact']].map(([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${densWant() === (k === 'compact')}" data-dens="${k}">${l}</button>`).join('')}`; };
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-dens]'); if (!b) return;
+  densV = b.dataset.dens; densPick(densV); applyDens();
+  document.querySelectorAll('[data-dens]').forEach(x => x.setAttribute('aria-checked', x.dataset.dens === densV));
+  dispatchEvent(new Event('resize'));
+});
+addEventListener('resize', applyDens);
+const densHere = () => true;
+applyDens(); // so sign-in and loading screens match
+
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -500,7 +536,7 @@ const bellKey = () => notes().map(n => n.href + n.d).join('|');
 
 /* ---------- shell ---------- */
 const route = () => location.hash.slice(1) || 'procs';
-const shell = () => {
+const shell = () => { applyDens();
   const r = route(), u = me(), ns = notes(), unseen = ns.length && S.bellSeen !== bellKey();
   $('#top').innerHTML = `<a class="logo" href="#procs" aria-label="Kalandra eProcurement, home" style="text-decoration:none"><b></b><span class="lt">Kalandra</span> <small>eProcurement</small></a>
   <nav id="nav" aria-label="Main">${[['procs', 'Procurements', /^(procs|p\/)/], ['vendors', 'Vendors', /^(vendors|v\/)/]].map(([h, l, re]) => `<a href="#${h}" class="${re.test(r) ? 'on' : ''}" ${re.test(r) ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
@@ -509,7 +545,7 @@ const shell = () => {
   <div class="ddw"><button class="ghost" data-pop="bell" aria-label="Notifications${unseen ? ', new' : ''}" aria-haspopup="true" aria-expanded="${pop === 'bell'}">${I.bell}${unseen ? '<span class="dot"></span>' : ''}</button>${pop === 'bell' ? `<div class="pop" role="menu" style="width:min(340px,calc(100vw - 30px))"><div class="over" style="padding:8px 12px">Notifications</div>${ns.length ? ns.slice(0, 8).map(n => `<a role="menuitem" href="#${n.href}" class="row" style="padding:8px 12px;border-radius:10px;color:var(--text);text-decoration:none;align-items:flex-start">${badge(n.h, n.w)}<span class="s">${esc(n.t)}<br><span class="muted">${fD(n.d)}</span></span></a>`).join('') : '<p class="s muted" style="padding:8px 12px">Nothing new.</p>'}</div>` : ''}</div>
   <div class="ddw"><button class="dd" data-pop="me" aria-haspopup="true" aria-expanded="${pop === 'me'}" aria-label="Account: ${esc(u.name)}">${av(u.name, u.c)}<span class="dsk">${esc(u.name.split(' ')[0])}</span> ${I.chev}</button>${pop === 'me' ? `<div class="pop" role="menu">
     <div style="padding:8px 12px"><div class="strong">${esc(u.name)}</div><div class="s muted">${esc(u.role)}</div></div>
-    <div class="over" style="padding:6px 12px">Theme</div>${[['', 'System'], ['dark', 'Dark'], ['light', 'Light']].map(([k, l]) => `<button role="menuitemradio" aria-checked="${S.theme === k}" data-theme="${k}">${l}</button>`).join('')}
+    ${densMenu()}<div class="over" style="padding:6px 12px">Theme</div>${[['', 'System'], ['dark', 'Dark'], ['light', 'Light']].map(([k, l]) => `<button role="menuitemradio" aria-checked="${S.theme === k}" data-theme="${k}">${l}</button>`).join('')}
     <div class="over" style="padding:6px 12px">Demo</div><button role="menuitem" data-act="signout">Switch account</button><button role="menuitem" data-act="reset">Reset demo data<small>Undo stays available for 6 seconds</small></button></div>` : ''}</div>`;
 };
 

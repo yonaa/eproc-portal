@@ -14,7 +14,7 @@ dialog{max-height:calc(100dvh - 30px);overflow:auto}
 .pcard .last{padding:10px 12px;border-radius:10px;background:var(--nsoft);font-size:14px}
 .pcard footer{margin-top:auto;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tabs a{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 12px;border-bottom:2px solid transparent;color:var(--muted);font-weight:700;text-decoration:none;white-space:nowrap}
-.tabs a[aria-selected=true]{color:var(--accent);border-color:var(--accent)}
+.tabs a[aria-selected=true]{color:var(--accent);border-color:var(--accent-g)}
 .tabs a:hover{color:var(--text)}
 /* comparison: left block with vendors and award, right card with equal vendor columns */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -24,8 +24,8 @@ dialog{max-height:calc(100dvh - 30px);overflow:auto}
 .vl ul{list-style:none;margin:0;padding:0}
 .vl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line2)}
 .vl li:last-child{padding-bottom:0}.vf{grid-column:1/-1;display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;font-size:13px}.vf.ok-t{gap:5px;font-weight:700}
-.vt{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:32px;font-weight:700;color:var(--strong)}.vt:hover{color:var(--accent)}.vt:focus-visible{outline:2px solid var(--accent);border-radius:5px}
-.vt i{flex:none;width:20px;height:20px;border:1.5px solid var(--muted);border-radius:5px;display:grid;place-items:center;color:var(--accent)}.vt[aria-pressed=true] i{border-color:var(--accent)}.vt[aria-pressed=false]{color:var(--muted)}
+.vt{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:32px;font-weight:700;color:var(--strong)}.vt:hover{color:var(--accent)}.vt:focus-visible{outline:2px solid var(--accent-g);border-radius:5px}
+.vt i{flex:none;width:20px;height:20px;border:1.5px solid var(--muted);border-radius:5px;display:grid;place-items:center;color:var(--accent)}.vt[aria-pressed=true] i{border-color:var(--accent-g)}.vt[aria-pressed=false]{color:var(--muted)}
 .itabs{border:0;gap:0}.itabs a{flex:1 0 auto;justify-content:center;font-size:14px}.itabs a:first-child{font-size:17px}
 .itabs a:focus-visible,.cgl .tabs a:focus-visible{outline-offset:-2px}
 .cmpw{overflow:auto;border-radius:15px;background:var(--surface);max-height:max(460px,calc(100dvh - 190px));border:1px solid var(--line)}
@@ -50,12 +50,12 @@ dialog{max-height:calc(100dvh - 30px);overflow:auto}
 .ctab td.best{background:var(--usoft)}
 .bt{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--up);white-space:nowrap;vertical-align:bottom;line-height:inherit}
 .ctab td.miss{color:var(--muted);font-size:13px}
-.ctab .won{border-inline:2px solid var(--accent)}
+.ctab .won{border-inline:2px solid var(--accent-g)}
 .ctab .slim th{padding:7px 8px;font-size:12px}.slim .vn{display:inline-block;min-height:24px;line-height:18px;padding:3px 6px;font-weight:600;color:var(--muted)}
 .ctab .prod td{padding:6px;height:62px}.prod .ddw{position:static}.prod td{position:relative}
-.prod .dd{width:100%;min-height:48px;justify-content:center;white-space:normal;border-color:transparent;padding:4px 8px;line-height:1.25;font-size:15px;font-weight:700;color:var(--strong)}.prod .dd:hover{border-color:var(--accent)}
+.prod .dd{width:100%;min-height:48px;justify-content:center;white-space:normal;border-color:transparent;padding:4px 8px;line-height:1.25;font-size:15px;font-weight:700;color:var(--strong)}.prod .dd:hover{border-color:var(--accent-g)}
 .prod .pn{flex:1}
-.prod .on .dd{position:relative;z-index:2;border-color:var(--accent);background:var(--raised)}
+.prod .on .dd{position:relative;z-index:2;border-color:var(--accent-g);background:var(--raised)}
 .ctab:has(.dim) thead{z-index:25}
 .dim{position:fixed;inset:0;z-index:1;background:rgba(0,0,0,.35)}
 .prod .pop{width:270px;max-height:300px;overflow:auto;top:calc(100% - 4px);text-align:left}
